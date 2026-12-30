@@ -1606,6 +1606,14 @@ proxy-groups:
   - name: "🏠 落地选择"
     type: select
     proxies: __LANDING_PROXIES__
+  # 精简版：落地自动测速，只在落地节点里挑活的最快的（不含直连）
+  - name: "🏠 落地自动"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    lazy: true
+    proxies: __LANDING_ONLY__
 
 # ---------------------------------------------------------------------------
 # 8. rule-providers（规则集在线拉取 + 本地缓存，无需内置大文件）
@@ -2717,8 +2725,8 @@ function renderLandingProxies(vpnGateNames, chainNames = []) {
         .filter((text) => text !== "")
         .sort(compareVpnGateNames);
     const chain = Array.isArray(chainNames) ? chainNames : [];
-    const items = [JSON.stringify("🚀 节点选择")];
-    const seen = new Set(["🚀 节点选择"]);
+    const items = [JSON.stringify("🚀 节点选择"), JSON.stringify("🏠 落地自动")];
+    const seen = new Set(["🚀 节点选择", "🏠 落地自动"]);
     for (const raw of chain) {
         const text = normalizeVpnGateName(raw);
         if (text === "" || seen.has(text)) continue;
@@ -2816,7 +2824,9 @@ function renderMihomoConfig(template, {
             }
             continue;
         }
-        lines.push(line.split("__NODE_NAMES__").join(names).split("__LANDING_PROXIES__").join(landing));
+        const landingOnlyArr = JSON.parse(landing).slice(2);
+        const landingOnly = JSON.stringify(landingOnlyArr.length ? landingOnlyArr : ["🚀 节点选择"]);
+        lines.push(line.split("__NODE_NAMES__").join(names).split("__LANDING_PROXIES__").join(landing).split("__LANDING_ONLY__").join(landingOnly));
     }
     const out = lines.join("\n");
     const dataLines = out
