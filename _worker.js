@@ -3444,6 +3444,15 @@ function selectVpnGateNodes(nodes, max) {
     const picked = [];
     const pickedNodes = new Set();
     const covered = new Set();
+    // 精简版：优先保留美国住宅落地（最多 2 个），保证美国出口可用
+    for (const node of nodes) {
+        if (picked.length >= Math.min(2, limit)) break;
+        if (normalizeVpnGateCountryCode(node.countryShort) !== "US") continue;
+        if (node.classRank !== 0) continue;
+        covered.add("US");
+        picked.push(node);
+        pickedNodes.add(node);
+    }
     for (const node of nodes) {
         if (picked.length >= limit) break;
         const cc = normalizeVpnGateCountryCode(node.countryShort);
