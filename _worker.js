@@ -3422,6 +3422,11 @@ function sanitizeCountryCode(raw) {
  */
 function compareVpnGateNodes(a, b) {
     if (a.classRank !== b.classRank) return a.classRank - b.classRank;
+    // 精简版活节点优先：Ping 为空的排后面，连接数过高（>50）的降权
+    const aDead = !(a.pingMs > 0), bDead = !(b.pingMs > 0);
+    if (aDead !== bDead) return aDead ? 1 : -1;
+    const aBusy = (a.sessions || 0) > 50, bBusy = (b.sessions || 0) > 50;
+    if (aBusy !== bBusy) return aBusy ? 1 : -1;
     if (a.score !== b.score) return b.score - a.score;
     if (a.speed !== b.speed) return b.speed - a.speed;
     const pa = a.pingMs > 0 ? a.pingMs : Infinity;
@@ -3630,6 +3635,7 @@ function buildVpnGatePool(csvText) {
             score: toFiniteNumber(fields[2]),
             speed: toFiniteNumber(fields[4]),
             pingMs: toFiniteNumber(fields[3]),
+            sessions: toFiniteNumber(fields[7]),
         });
     }
     nodes.sort(compareVpnGateNodes);
@@ -3822,17 +3828,19 @@ function vpnGateStockNodes(cached) {
 function mergeVpnGatePools(stock, fresh) {
     const merged = [];
     const indexOf = new Map();   // `host|port` -> merged 中的下标
-    for (const node of normalizeVpnGateNodes(stock)) {
+    // 精简版：最新版优先入池并靠前编号，库存只做补充
+    for (const node of normalizeVpnGateNodes(fresh)) {
         const key = `${node.host}|${node.port}`;
         if (indexOf.has(key)) continue;
         indexOf.set(key, merged.length);
         merged.push(node);
     }
-    for (const node of normalizeVpnGateNodes(fresh)) {
+    for (const node of normalizeVpnGateNodes(stock)) {
         const key = `${node.host}|${node.port}`;
-        const at = indexOf.get(key);
+        if (indexOf.has(key)) continue;   // 同端点保留最新版
+        const at = undefined;
         if (at !== undefined) {
-            merged[at] = node;   // 同端点：原位置替换为最新版数据
+            merged[at] = node;
             continue;
         }
         indexOf.set(key, merged.length);
