@@ -3953,6 +3953,37 @@ function logVpnGatePoolStats(kvCount, upstreamCount, mergedNodes) {
  * @param {object} env Worker 环境（需含 KV）
  * @returns {Promise<object[]>} 带 name 的落地节点数组（可能为空）
  */
+
+/** 精简版原生住宅筛选：查 IP 运营商类型，剔除机房(hosting)与国家不一致的落地节点；查询失败则原样保留。 */
+async function filterNativeResidential(nodes) {
+    try {
+        const ips = [...new Set(nodes.map(n => n.host).filter(h => /^\d+\.\d+\.\d+\.\d+$/.test(h)))];
+        if (!ips.length) return nodes;
+        const resp = await fetch("http://ip-api.com/batch?fields=status,countryCode,isp,hosting,proxy,query", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(ips),
+            signal: AbortSignal.timeout(5000),
+        });
+        if (!resp.ok) return nodes;
+        const list = await resp.json();
+        if (!Array.isArray(list)) return nodes;
+        const byIp = new Map(list.filter(x => x && x.status === "success").map(x => [x.query, x]));
+        if (!byIp.size) return nodes;
+        const kept = nodes.filter(n => {
+            const info = byIp.get(n.host);
+            if (!info) return true;
+            if (info.hosting) return false;
+            const cc = normalizeVpnGateCountryCode(n.countryShort);
+            if (cc && info.countryCode && info.countryCode !== cc) return false;
+            return true;
+        });
+        return kept.length ? nameVpnGateNodes(kept) : nodes;
+    } catch {
+        return nodes;
+    }
+}
+
 async function loadVPNGatePool(env) {
     // 1) 库存与上游并行；两步各自吞错，互不拖累
     const [cached, csv] = await Promise.all([
@@ -3965,6 +3996,7 @@ async function loadVPNGatePool(env) {
     if (csv) {
         try {
             fresh = normalizeVpnGateNodes(buildVpnGatePool(csv));
+            fresh = await filterNativeResidential(fresh);
         } catch {
             fresh = [];
         }
