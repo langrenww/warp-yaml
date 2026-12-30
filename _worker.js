@@ -3092,7 +3092,7 @@ const VPNGATE_API_URL = "https://www.vpngate.net/api/iphone/";
  * 既是一次上游成功写入 KV 库存的节点数上限（库存就是某次上游结果的原样快照，不会累积），
  * 也是响应侧合并前的每边上限——响应 = 库存（≤24）+ 最新版（≤24）去重后最多 48 个。
  */
-const VPNGATE_MAX_NODES = 8; // 精简版：落地节点每边最多 8 个
+const VPNGATE_MAX_NODES = 12; // 精简版：落地节点每边最多 12 个
 /** 拉取 VPN Gate API 的超时（毫秒）；超时后保留流式读取中已完整收到的 CSV 行。 */
 const VPNGATE_TIMEOUT_MS = 6000;
 /** 落地节点块 dialer-proxy 固定指向的分组（WARP 载体，组名带 emoji）。 */
@@ -3444,9 +3444,9 @@ function selectVpnGateNodes(nodes, max) {
     const picked = [];
     const pickedNodes = new Set();
     const covered = new Set();
-    // 精简版：优先保留美国住宅落地（最多 4 个），保证美国出口可用
+    // 精简版：优先保留美国住宅落地（最多 8 个），保证美国出口可用
     for (const node of nodes) {
-        if (picked.length >= Math.min(4, limit)) break;
+        if (picked.length >= Math.min(8, limit)) break;
         if (normalizeVpnGateCountryCode(node.countryShort) !== "US") continue;
         if (node.classRank !== 0) continue;
         covered.add("US");
